@@ -38,6 +38,9 @@ const I18N = {
     compare: 'مقارنة',
     privacy: 'يعمل بالكامل داخل المتصفح، بدون خوادم وبدون رفع ملفات.',
     install: 'تثبيت التطبيق',
+    updateReady: 'نسخة جديدة من التطبيق جاهزة',
+    updateNow: 'تحديث الآن',
+    updateWait: 'انتظر حتى ينتهي التحويل ثم حدّث',
     setStart: 'البداية من هنا',
     setEnd: 'النهاية من هنا',
     playSel: 'تشغيل المقطع',
@@ -186,6 +189,9 @@ const I18N = {
     compare: 'Compare',
     privacy: 'Runs completely in your browser. No servers, no uploads.',
     install: 'Install app',
+    updateReady: 'A new version of the app is ready',
+    updateNow: 'Update now',
+    updateWait: 'Wait for the conversion to finish, then update',
     setStart: 'Start here',
     setEnd: 'End here',
     playSel: 'Play selection',
@@ -1521,12 +1527,31 @@ $('iosTipClose').addEventListener('click', () => {
 
 // ---------- Service worker (offline) ----------
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // A new version installs itself in the background; when it takes over,
+  // offer a one-tap reload (never while a conversion is running).
+  const hadController = !!navigator.serviceWorker.controller;
+  let updateShown = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || updateShown) return;
+    updateShown = true;
+    $('updateBar').hidden = false;
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      setInterval(check, 30 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+      return navigator.serviceWorker.ready;
+    })
       .then(() => { $('offlineNote').hidden = false; setTimeout(renderOffline, 500); })
       .catch(() => { /* offline support unavailable */ });
   });
 }
+$('updateBtn').addEventListener('click', () => {
+  if (busy) { toast(t('updateWait')); return; }
+  location.reload();
+});
+$('updateClose').addEventListener('click', () => { $('updateBar').hidden = true; });
 
 // ---------- Init ----------
 applyTheme();

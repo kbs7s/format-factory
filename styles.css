@@ -1116,3 +1116,5 @@ input.invalid { border-color: var(--err) !important; }
 .trim-times { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); direction: ltr; font-variant-numeric: tabular-nums; }
 .trim-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .trim-buttons .btn { padding-inline: 6px; font-size: .78rem; }
+.update-bar { z-index: 70; border-color: var(--accent-border); }
+.update-bar .btn-primary { width: auto; min-height: 36px; padding: 6px 14px; }

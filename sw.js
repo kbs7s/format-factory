@@ -1,5 +1,5 @@
 // Bump VERSION whenever app files change so phones pick up the update.
-const VERSION = 'ff-v9';
+const VERSION = 'ff-v10';
 // Big libraries (video engine ~31 MB, HEIC decoder) live in their own cache,
 // so an app update doesn't download them again. Bump only when lib/ changes,
 // and keep it equal to LIB_CACHE in js/storage.js.
