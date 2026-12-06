@@ -38,6 +38,7 @@ const I18N = {
     compare: 'مقارنة',
     privacy: 'يعمل بالكامل داخل المتصفح، بدون خوادم وبدون رفع ملفات.',
     install: 'تثبيت التطبيق',
+    retryFailed: (n) => `إعادة محاولة الفاشلة (${n})`,
     deviceTitle: 'على هذا الجهاز',
     offImages: 'تحويل الصور',
     offVideo: 'الفيديو والصوت',
@@ -170,6 +171,7 @@ const I18N = {
     compare: 'Compare',
     privacy: 'Runs completely in your browser. No servers, no uploads.',
     install: 'Install app',
+    retryFailed: (n) => `Retry failed (${n})`,
     deviceTitle: 'On this device',
     offImages: 'Image conversion',
     offVideo: 'Video & audio',
@@ -887,6 +889,9 @@ function render() {
 }
 
 function updateConvertBtn() {
+  const failed = files.filter((f) => f.error).length;
+  $('retryBtn').hidden = busy || failed === 0;
+  $('retryBtn').textContent = t('retryFailed')(failed);
   const count = convertible().length;
   const btn = $('convertBtn');
   btn.disabled = busy || count === 0;
@@ -923,9 +928,10 @@ function setOverall(done, total, frac) {
   $('progressFill').style.width = `${pct}%`;
 }
 
-async function convertAll() {
+async function convertAll(onlyFailed) {
   if (busy) return;
-  const todo = convertible();
+  let todo = convertible();
+  if (onlyFailed === true) todo = todo.filter((f) => f.error);
   if (!todo.length) return;
   busy = true;
   cancelRequested = false;
@@ -1012,7 +1018,8 @@ $('cancelBtn').addEventListener('click', () => {
   cancelRequested = true;
   FFMedia.cancel(); // stops a running audio/video job right away
 });
-$('convertBtn').addEventListener('click', convertAll);
+$('convertBtn').addEventListener('click', () => convertAll(false));
+$('retryBtn').addEventListener('click', () => convertAll(true));
 
 $('zipBtn').addEventListener('click', async () => {
   const done = files.filter((f) => f.result);
