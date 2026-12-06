@@ -38,6 +38,7 @@ const I18N = {
     compare: 'مقارنة',
     privacy: 'يعمل بالكامل داخل المتصفح، بدون خوادم وبدون رفع ملفات.',
     install: 'تثبيت التطبيق',
+    sharedIn: (n) => `تمت إضافة ${n} ملف من المشاركة`,
     retryFailed: (n) => `إعادة محاولة الفاشلة (${n})`,
     deviceTitle: 'على هذا الجهاز',
     offImages: 'تحويل الصور',
@@ -171,6 +172,7 @@ const I18N = {
     compare: 'Compare',
     privacy: 'Runs completely in your browser. No servers, no uploads.',
     install: 'Install app',
+    sharedIn: (n) => `Added ${n} shared file${n > 1 ? 's' : ''}`,
     retryFailed: (n) => `Retry failed (${n})`,
     deviceTitle: 'On this device',
     offImages: 'Image conversion',
@@ -1349,3 +1351,32 @@ FFImage.detectEncoders().then((enc) => {
 });
 renderSaved();
 renderOffline();
+
+// ---------- Files shared from other apps (Android share menu) ----------
+async function takeSharedFiles() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has('shared')) return;
+  history.replaceState(null, '', location.pathname);
+  if (!('caches' in window)) return;
+  try {
+    const cache = await caches.open('ff-share');
+    const keys = await cache.keys();
+    const list = [];
+    for (const k of keys) {
+      const res = await cache.match(k);
+      if (!res) continue;
+      const blob = await res.blob();
+      const name = decodeURIComponent(res.headers.get('x-name') || 'file');
+      list.push(new File([blob], name, { type: res.headers.get('content-type') || blob.type }));
+      await cache.delete(k);
+    }
+    if (list.length) {
+      addFiles(list);
+      toast(t('sharedIn')(list.length));
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+takeSharedFiles();
+

@@ -1,5 +1,5 @@
 // Bump VERSION whenever app files change so phones pick up the update.
-const VERSION = 'ff-v6';
+const VERSION = 'ff-v7';
 // Big libraries (video engine ~31 MB, HEIC decoder) live in their own cache,
 // so an app update doesn't download them again. Bump only when lib/ changes,
 // and keep it equal to LIB_CACHE in js/storage.js.
@@ -41,14 +41,37 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== LIB_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== LIB_CACHE && k !== SHARE_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
+// Files shared from another app (Android "Share" menu) arrive as a POST.
+// Keep them briefly in a cache, then open the app, which picks them up.
+const SHARE_CACHE = 'ff-share';
+async function receiveShare(request) {
+  try {
+    const form = await request.formData();
+    const files = form.getAll('files').filter((f) => f && typeof f !== 'string');
+    const cache = await caches.open(SHARE_CACHE);
+    for (const k of await cache.keys()) await cache.delete(k);
+    let i = 0;
+    for (const f of files) {
+      await cache.put(`./__shared/${Date.now()}-${i++}`, new Response(f, {
+        headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name || 'file') },
+      }));
+    }
+  } catch { /* fall through and open the app anyway */ }
+  return Response.redirect('./?shared=1', 303);
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
+  if (req.method === 'POST' && url.origin === location.origin && url.pathname.endsWith('/share-target')) {
+    event.respondWith(receiveShare(req));
+    return;
+  }
   if (req.method !== 'GET' || url.origin !== location.origin) return;
 
   // Network first for pages (fresh updates).
