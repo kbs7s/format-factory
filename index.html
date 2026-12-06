@@ -344,6 +344,18 @@
             <div class="sec-head">
               <h2 class="sec-title" data-i18n="trimSection">القص وكتم الصوت</h2>
             </div>
+            <div id="previewBox" class="preview-box" hidden>
+              <select id="previewSelect" aria-label="Preview file" hidden></select>
+              <div id="previewStage" class="preview-stage"></div>
+              <div id="trimBar" class="trim-bar" aria-hidden="true"><span id="trimSel"></span><i id="trimHead"></i></div>
+              <div class="trim-times"><span id="trimNow">0:00</span><span id="trimDur">0:00</span></div>
+              <div class="trim-buttons">
+                <button id="setStartBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="setStart">البداية من هنا</button>
+                <button id="playSelBtn" class="btn btn-soft btn-sm" type="button" data-i18n="playSel">تشغيل المقطع</button>
+                <button id="setEndBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="setEnd">النهاية من هنا</button>
+              </div>
+              <p id="previewNote" class="info-banner soft" hidden data-i18n="noPreview">لا يمكن معاينة هذه الصيغة في المتصفح. اكتب أوقات القص بالأسفل.</p>
+            </div>
             <div class="trim-row">
               <div class="field">
                 <label for="trimStart" data-i18n="trimStart">البداية (دقيقة:ثانية)</label>

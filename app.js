@@ -38,6 +38,10 @@ const I18N = {
     compare: 'مقارنة',
     privacy: 'يعمل بالكامل داخل المتصفح، بدون خوادم وبدون رفع ملفات.',
     install: 'تثبيت التطبيق',
+    setStart: 'البداية من هنا',
+    setEnd: 'النهاية من هنا',
+    playSel: 'تشغيل المقطع',
+    noPreview: 'لا يمكن معاينة هذه الصيغة في المتصفح. اكتب أوقات القص بالأسفل.',
     sharedIn: (n) => `تمت إضافة ${n} ملف من المشاركة`,
     retryFailed: (n) => `إعادة محاولة الفاشلة (${n})`,
     deviceTitle: 'على هذا الجهاز',
@@ -172,6 +176,10 @@ const I18N = {
     compare: 'Compare',
     privacy: 'Runs completely in your browser. No servers, no uploads.',
     install: 'Install app',
+    setStart: 'Start here',
+    setEnd: 'End here',
+    playSel: 'Play selection',
+    noPreview: 'This format can’t be previewed in the browser. Type the trim times below.',
     sharedIn: (n) => `Added ${n} shared file${n > 1 ? 's' : ''}`,
     retryFailed: (n) => `Retry failed (${n})`,
     deviceTitle: 'On this device',
@@ -605,6 +613,111 @@ $('avRes').addEventListener('change', (e) => onAvChange({ resolution: Number(e.t
 $('avMute').addEventListener('change', (e) => onAvChange({ mute: e.target.checked }));
 $('trimStart').addEventListener('input', (e) => onAvChange({ start: e.target.value }, true));
 $('trimEnd').addEventListener('input', (e) => onAvChange({ end: e.target.value }, true));
+['trimStart', 'trimEnd'].forEach((id) => $(id).addEventListener('input', () => { if (preview.el) updateTrimBar(); }));
+
+// ---------- Trim preview player ----------
+const preview = { id: null, el: null, url: null, stopAt: null };
+
+function fmtTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60);
+  const s = sec - m * 60;
+  const whole = Math.floor(s);
+  const tenth = Math.floor((s - whole) * 10);
+  return `${m}:${String(whole).padStart(2, '0')}${tenth ? `.${tenth}` : ''}`;
+}
+
+function previewDuration() {
+  return preview.el && Number.isFinite(preview.el.duration) ? preview.el.duration : 0;
+}
+
+function updateTrimBar() {
+  const dur = previewDuration();
+  const st = FFMedia.parseTime(av.start); const en = FFMedia.parseTime(av.end);
+  const a = Number.isFinite(st) ? st : 0;
+  const z = Number.isFinite(en) ? en : dur;
+  const pct = (v) => (dur ? Math.max(0, Math.min(100, (v / dur) * 100)) : 0);
+  $('trimSel').style.left = `${pct(a)}%`;
+  $('trimSel').style.width = `${Math.max(0, pct(z) - pct(a))}%`;
+  const cur = preview.el ? preview.el.currentTime : 0;
+  $('trimHead').style.left = `${pct(cur)}%`;
+  $('trimNow').textContent = fmtTime(cur);
+  $('trimDur').textContent = fmtTime(dur);
+}
+
+function closePreview() {
+  if (preview.el) { preview.el.pause(); preview.el.removeAttribute('src'); preview.el.load(); }
+  if (preview.url) URL.revokeObjectURL(preview.url);
+  preview.id = null; preview.el = null; preview.url = null; preview.stopAt = null;
+  $('previewStage').replaceChildren();
+}
+
+function renderPreview() {
+  const avFiles = files.filter((f) => f.kind !== 'image');
+  $('previewBox').hidden = avFiles.length === 0;
+  if (!avFiles.length) { closePreview(); return; }
+
+  const sel = $('previewSelect');
+  sel.hidden = avFiles.length < 2;
+  sel.replaceChildren(...avFiles.map((f) => new Option(f.file.name, String(f.id))));
+  let target = avFiles.find((f) => f.id === preview.id) || avFiles[0];
+  sel.value = String(target.id);
+  if (preview.id === target.id && preview.el) { updateTrimBar(); return; }
+
+  closePreview();
+  preview.id = target.id;
+  preview.url = URL.createObjectURL(target.file);
+  const isVideo = target.kind === 'video';
+  const el = document.createElement(isVideo ? 'video' : 'audio');
+  el.controls = true;
+  el.preload = 'metadata';
+  el.playsInline = true;
+  el.src = preview.url;
+  $('previewStage').classList.toggle('audio', !isVideo);
+  $('previewStage').append(el);
+  preview.el = el;
+  $('previewNote').hidden = true;
+  el.addEventListener('loadedmetadata', updateTrimBar);
+  el.addEventListener('timeupdate', () => {
+    if (preview.stopAt != null && el.currentTime >= preview.stopAt) { el.pause(); preview.stopAt = null; }
+    updateTrimBar();
+  });
+  el.addEventListener('error', () => { $('previewNote').hidden = false; });
+  updateTrimBar();
+}
+
+$('previewSelect').addEventListener('change', (e) => {
+  const id = Number(e.target.value);
+  closePreview();
+  preview.id = id;
+  renderPreview();
+});
+
+$('setStartBtn').addEventListener('click', () => {
+  if (!preview.el) return;
+  onAvChange({ start: fmtTime(preview.el.currentTime) }, true);
+  $('trimStart').value = av.start;
+  updateTrimBar();
+});
+$('setEndBtn').addEventListener('click', () => {
+  if (!preview.el) return;
+  onAvChange({ end: fmtTime(preview.el.currentTime) }, true);
+  $('trimEnd').value = av.end;
+  updateTrimBar();
+});
+$('playSelBtn').addEventListener('click', () => {
+  if (!preview.el) return;
+  const st = FFMedia.parseTime(av.start); const en = FFMedia.parseTime(av.end);
+  preview.el.currentTime = Number.isFinite(st) ? st : 0;
+  preview.stopAt = Number.isFinite(en) ? en : null;
+  preview.el.play().catch(() => {});
+});
+$('trimBar').addEventListener('click', (e) => {
+  const dur = previewDuration();
+  if (!preview.el || !dur) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  preview.el.currentTime = Math.max(0, Math.min(dur, ((e.clientX - r.left) / r.width) * dur));
+});
 
 // ---------- Language ----------
 function applyLang() {
@@ -751,6 +864,7 @@ function render() {
   $('imgInspector').hidden = hasFiles && !hasImages;
   $('avInspector').hidden = !hasAv;
   if (hasAv) renderAvSettings();
+  renderPreview();
   $('engineStatus').textContent = engineMsg;
   $('engineStatus').hidden = !engineMsg;
   $('cancelBtn').hidden = !busy;
