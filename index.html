@@ -304,6 +304,22 @@
           <p class="info-banner soft" data-i18n="exifNote">يتم مسح بيانات EXIF وموقع GPS تلقائياً عند إعادة الترميز لحماية خصوصيتك.</p>
         </div>
 
+        <!-- Images to PDF -->
+        <div class="inspector-section">
+          <div class="sec-head">
+            <h2 class="sec-title" data-i18n="pdfSection">PDF من الصور</h2>
+          </div>
+          <div class="field">
+            <label data-i18n="pdfPage">حجم الصفحة</label>
+            <div id="pdfPageGroup" class="seg-group" style="grid-template-columns: repeat(3, minmax(0, 1fr));"></div>
+          </div>
+          <button id="pdfBtn" class="btn btn-soft" type="button" disabled style="width:100%">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span id="pdfBtnText" data-i18n="pdfMake">دمج الصور في ملف PDF</span>
+          </button>
+          <p class="info-banner soft" data-i18n="pdfNote">كل صورة في صفحة، بترتيب القائمة، مع القص والتدوير والجودة المختارة.</p>
+        </div>
+
         </div>
 
         <!-- Audio / Video -->
@@ -444,6 +460,7 @@
   <script src="js/zip.js"></script>
   <script src="js/image.js"></script>
   <script src="js/media.js"></script>
+  <script src="js/pdf.js"></script>
   <script src="js/storage.js"></script>
   <script src="app.js"></script>
 

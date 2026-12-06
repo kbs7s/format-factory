@@ -100,6 +100,16 @@ const I18N = {
       hq: { name: 'صوت عالي الجودة', desc: 'MP3 · 320 kbps' },
     },
     image: 'صورة',
+    pdf: 'PDF',
+    pdfSection: 'PDF من الصور',
+    pdfPage: 'حجم الصفحة',
+    pdfFit: 'حجم الصورة',
+    pdfMake: 'دمج الصور في ملف PDF',
+    pdfMakeN: (n) => `دمج ${n} صورة في ملف PDF`,
+    pdfMaking: (a, b) => `جارٍ إنشاء PDF… ${a} من ${b}`,
+    pdfNote: 'كل صورة في صفحة، بترتيب القائمة، مع القص والتدوير والجودة المختارة.',
+    pdfDone: (n) => `تم إنشاء PDF من ${n} صفحة`,
+    pdfFailed: 'تعذّر إنشاء ملف PDF',
     audio: 'صوت',
     video: 'فيديو',
     remove: 'إزالة',
@@ -238,6 +248,16 @@ const I18N = {
       hq: { name: 'High quality audio', desc: 'MP3 · 320 kbps' },
     },
     image: 'Image',
+    pdf: 'PDF',
+    pdfSection: 'Images to PDF',
+    pdfPage: 'Page size',
+    pdfFit: 'Image size',
+    pdfMake: 'Combine images into a PDF',
+    pdfMakeN: (n) => `Combine ${n} image${n > 1 ? 's' : ''} into a PDF`,
+    pdfMaking: (a, b) => `Making PDF… ${a} of ${b}`,
+    pdfNote: 'One image per page, in list order, using the chosen crop, rotation and quality.',
+    pdfDone: (n) => `PDF created with ${n} page${n > 1 ? 's' : ''}`,
+    pdfFailed: 'Could not create the PDF',
     audio: 'Audio',
     video: 'Video',
     remove: 'Remove',
@@ -290,7 +310,7 @@ const PRESETS = {
 const SIZES = [0, 4000, 2560, 1920, 1600, 1280, 1080, 800, 512];
 const TARGETS = [0, 2048, 1024, 500, 200, 100].map((kb) => kb * 1024);
 const CROP_MODES = ['none', '1:1', '16:9', '4:5'];
-const ICONS = { image: '🖼️', audio: '🎵', video: '🎬' };
+const ICONS = { image: '🖼️', audio: '🎵', video: '🎬', pdf: '📄' };
 const AV_PRESETS = {
   whatsapp: { format: 'MP4', resolution: 720, quality: 'medium', bitrate: 128, mute: false },
   smallvideo: { format: 'MP4', resolution: 480, quality: 'small', bitrate: 96, mute: false },
@@ -321,6 +341,7 @@ const DEFAULT_SETTINGS = {
   flipV: false,
   bgColor: '#ffffff',
   suffix: '',
+  pdfPage: 'A4',
 };
 
 function loadSettings() {
@@ -484,6 +505,16 @@ function renderSettings() {
   $('flipVBtn').classList.toggle('active', !!settings.flipV);
 
   $('suffixInput').value = settings.suffix || '';
+
+  const pdfGroup = $('pdfPageGroup');
+  pdfGroup.replaceChildren(...[['A4', 'A4'], ['LETTER', 'Letter'], ['FIT', t('pdfFit')]].map(([k, label]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `seg-btn${(settings.pdfPage || 'A4') === k ? ' active' : ''}`;
+    btn.textContent = label;
+    btn.addEventListener('click', () => { settings.pdfPage = k; saveSettings(); renderSettings(); });
+    return btn;
+  }));
 
   // Footer encoder capability pills
   const encWrap = $('encoderPills');
@@ -1005,6 +1036,9 @@ function render() {
 }
 
 function updateConvertBtn() {
+  const imgN = files.filter((f) => f.kind === 'image').length;
+  $('pdfBtn').disabled = busy || imgN === 0;
+  if (!busy) $('pdfBtnText').textContent = imgN ? t('pdfMakeN')(imgN) : t('pdfMake');
   const failed = files.filter((f) => f.error).length;
   $('retryBtn').hidden = busy || failed === 0;
   $('retryBtn').textContent = t('retryFailed')(failed);
@@ -1417,6 +1451,45 @@ $('offlineBtn').addEventListener('click', async () => {
     engineDl = null;
     renderOffline();
     renderSaved();
+  }
+});
+
+// ---------- Images to PDF ----------
+$('pdfBtn').addEventListener('click', async () => {
+  const imgs = files.filter((f) => f.kind === 'image');
+  if (busy || !imgs.length) return;
+  busy = true;
+  render();
+  $('progressWrap').hidden = false;
+  const label = (a, b) => {
+    $('progressLabel').textContent = t('pdfMaking')(a, b);
+    $('pdfBtnText').textContent = t('pdfMaking')(a, b);
+    setOverall(a, b, 0);
+  };
+  label(0, imgs.length);
+  try {
+    const blob = await FFPdf.imagesToPdf(imgs.map((f) => f.file), {
+      quality: Math.max(0.5, settings.quality / 100), maxSide: settings.maxSide || 2480,
+      cropMode: settings.cropMode, rotate: settings.rotate, flipH: settings.flipH, flipV: settings.flipV,
+      bgColor: settings.bgColor || '#ffffff',
+    }, { page: settings.pdfPage || 'A4' }, label);
+    const base = imgs.length === 1 ? imgs[0].file.name.replace(/\.[^.]+$/, '') : `images-${new Date().toISOString().slice(0, 10)}`;
+    const name = `${base}${(settings.suffix || '').replace(/[\\/:*?"<>|]/g, '')}.pdf`;
+    downloadBlob(blob, name);
+    toast(t('pdfDone')(imgs.length));
+    if (autoSave) {
+      try {
+        await FFStore.saveFile({ name, origName: name, kind: 'pdf', size: blob.size, origSize: imgs.reduce((s, f) => s + f.file.size, 0), width: 0, height: 0, type: 'application/pdf', blob });
+        renderSaved();
+      } catch (err) { console.error(err); }
+    }
+  } catch (err) {
+    console.error(err);
+    toast(t('pdfFailed'));
+  } finally {
+    busy = false;
+    setTimeout(() => { if (!busy) $('progressWrap').hidden = true; }, 900);
+    render();
   }
 });
 
